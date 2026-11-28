@@ -107,13 +107,16 @@
       itemMeta = CATALOG_MAP[targetObj.type];
       const multi = siblings.length > 1;
       titleEl.textContent = `🎨 ${itemMeta.name}${multi ? ', etc.' : ''}`;
-      descEl.textContent = `Tile (${targetObj.x}, ${targetObj.y}) — edits apply live.`;
+      descEl.style.display = multi ? 'none' : '';
+      descEl.textContent = multi ? '' : (itemMeta.desc || '');
     } else if (state.selectedTool === 'inspect') {
       titleEl.textContent = 'Select Item';
+      descEl.style.display = '';
       descEl.textContent = 'Click any building or feature on the map to customize it.';
       return;
     } else {
       titleEl.textContent = itemMeta ? `🎨 ${itemMeta.name}` : '🎨 Customize';
+      descEl.style.display = '';
       descEl.textContent = itemMeta ? itemMeta.desc : '';
     }
 
@@ -140,6 +143,13 @@
       });
       sRow.appendChild(sGroup);
       container.appendChild(sRow);
+
+      if (itemMeta.desc) {
+        const subDesc = document.createElement('div');
+        subDesc.style.cssText = 'font-size:11px;color:var(--text-muted);margin-bottom:4px;';
+        subDesc.textContent = itemMeta.desc;
+        container.appendChild(subDesc);
+      }
     }
 
     const mutate = (key, val) => {
@@ -290,6 +300,11 @@
       dInput.oninput = () => { targetObj.note = dInput.value; autoSave(); };
       dRow.appendChild(dInput);
       container.appendChild(dRow);
+
+      const tileRow = document.createElement('div');
+      tileRow.style.cssText = 'font-size:11px;color:var(--text-muted);margin-top:4px;';
+      tileRow.textContent = `Tile (${targetObj.x}, ${targetObj.y})`;
+      container.appendChild(tileRow);
     }
   }
 
