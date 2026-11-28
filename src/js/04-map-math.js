@@ -92,6 +92,36 @@
       .sort((a, b) => (a.m.footCenterY - b.m.footCenterY) || (a.obj.id - b.obj.id));
   }
 
+  function findObjectsOnTile(gx, gy) {
+    const sorted = getSortedObjects();
+    const res = [];
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const o = sorted[i].obj;
+      const s = o.size || 1;
+      if (gx >= o.x && gx < o.x + s && gy >= o.y && gy < o.y + s) res.push(o);
+    }
+    return res;
+  }
+
+  function findAllObjectsAt(gx, gy, sx = null, sy = null) {
+    const sorted = getSortedObjects();
+    const hits = [];
+    const seen = new Set();
+    if (sx !== null && sy !== null) {
+      for (let i = sorted.length - 1; i >= 0; i--) {
+        const { obj, m } = sorted[i];
+        if (sx >= m.drawX && sx <= m.drawX + m.drawW && sy >= m.drawY && sy <= m.drawY + m.drawH) {
+          hits.push(obj);
+          seen.add(obj.id);
+        }
+      }
+    }
+    for (const o of findObjectsOnTile(gx, gy)) {
+      if (!seen.has(o.id)) hits.push(o);
+    }
+    return hits;
+  }
+
   function findObjectAtScreen(sx, sy) {
     const sorted = getSortedObjects();
     for (let i = sorted.length - 1; i >= 0; i--) {
@@ -104,13 +134,7 @@
   }
 
   function findObjectAt(gx, gy) {
-    const sorted = getSortedObjects();
-    for (let i = sorted.length - 1; i >= 0; i--) {
-      const o = sorted[i].obj;
-      const s = o.size || 1;
-      if (gx >= o.x && gx < o.x + s && gy >= o.y && gy < o.y + s) return o;
-    }
-    return null;
+    return findObjectsOnTile(gx, gy)[0] || null;
   }
 
   function canPlaceObject(gx, gy, size, type) {

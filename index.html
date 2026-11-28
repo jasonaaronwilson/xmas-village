@@ -1993,6 +1993,36 @@
       .sort((a, b) => (a.m.footCenterY - b.m.footCenterY) || (a.obj.id - b.obj.id));
   }
 
+  function findObjectsOnTile(gx, gy) {
+    const sorted = getSortedObjects();
+    const res = [];
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const o = sorted[i].obj;
+      const s = o.size || 1;
+      if (gx >= o.x && gx < o.x + s && gy >= o.y && gy < o.y + s) res.push(o);
+    }
+    return res;
+  }
+
+  function findAllObjectsAt(gx, gy, sx = null, sy = null) {
+    const sorted = getSortedObjects();
+    const hits = [];
+    const seen = new Set();
+    if (sx !== null && sy !== null) {
+      for (let i = sorted.length - 1; i >= 0; i--) {
+        const { obj, m } = sorted[i];
+        if (sx >= m.drawX && sx <= m.drawX + m.drawW && sy >= m.drawY && sy <= m.drawY + m.drawH) {
+          hits.push(obj);
+          seen.add(obj.id);
+        }
+      }
+    }
+    for (const o of findObjectsOnTile(gx, gy)) {
+      if (!seen.has(o.id)) hits.push(o);
+    }
+    return hits;
+  }
+
   function findObjectAtScreen(sx, sy) {
     const sorted = getSortedObjects();
     for (let i = sorted.length - 1; i >= 0; i--) {
@@ -2005,13 +2035,7 @@
   }
 
   function findObjectAt(gx, gy) {
-    const sorted = getSortedObjects();
-    for (let i = sorted.length - 1; i >= 0; i--) {
-      const o = sorted[i].obj;
-      const s = o.size || 1;
-      if (gx >= o.x && gx < o.x + s && gy >= o.y && gy < o.y + s) return o;
-    }
-    return null;
+    return findObjectsOnTile(gx, gy)[0] || null;
   }
 
   function canPlaceObject(gx, gy, size, type) {
@@ -2808,7 +2832,12 @@
   }
 
   function inspectAt(gx, gy, sx = null, sy = null) {
-    const obj = (sx !== null ? findObjectAtScreen(sx, sy) : null) || findObjectAt(gx, gy);
+    const hits = findAllObjectsAt(gx, gy, sx, sy);
+    let obj = hits[0] || null;
+    if (hits.length > 1 && state.inspectedObjId) {
+      const curIdx = hits.findIndex(o => o.id === state.inspectedObjId);
+      if (curIdx !== -1) obj = hits[(curIdx + 1) % hits.length];
+    }
     state.inspectedObjId = obj ? obj.id : null;
     if (obj) {
       audio.playClick(640);
@@ -2957,7 +2986,8 @@
 
     if (targetObj) {
       itemMeta = CATALOG_MAP[targetObj.type];
-      titleEl.textContent = `🎨 ${itemMeta.name}`;
+      const multi = findObjectsOnTile(targetObj.x, targetObj.y).length > 1;
+      titleEl.textContent = `🎨 ${itemMeta.name}${multi ? ', etc.' : ''}`;
       descEl.textContent = `Tile (${targetObj.x}, ${targetObj.y}) — edits apply live.`;
     } else if (state.selectedTool === 'inspect') {
       titleEl.textContent = 'Select Item';
@@ -2970,6 +3000,31 @@
 
     if (!itemMeta) return;
     const activeCfg = targetObj || state.config;
+
+    if (targetObj) {
+      const siblings = findObjectsOnTile(targetObj.x, targetObj.y);
+      if (siblings.length > 1) {
+        const sRow = document.createElement('div');
+        sRow.className = 'option-row';
+        sRow.innerHTML = `<label>On this square (${siblings.length}) — click to switch</label>`;
+        const sGroup = document.createElement('div');
+        sGroup.className = 'chip-group';
+        siblings.forEach((sib, idx) => {
+          const chip = document.createElement('div');
+          chip.className = 'chip' + (sib.id === targetObj.id ? ' active' : '');
+          const sibName = (sib.label && sib.label.trim()) || CATALOG_MAP[sib.type]?.name || sib.type;
+          chip.textContent = `${idx + 1}. ${sibName}`;
+          chip.onclick = () => {
+            state.inspectedObjId = sib.id;
+            audio.playClick(600);
+            renderConfigPanel();
+          };
+          sGroup.appendChild(chip);
+        });
+        sRow.appendChild(sGroup);
+        container.appendChild(sRow);
+      }
+    }
 
     const mutate = (key, val) => {
       if (targetObj) { pushUndo(); targetObj[key] = val; autoSave(); }

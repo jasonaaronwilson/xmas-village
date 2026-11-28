@@ -158,7 +158,12 @@
   }
 
   function inspectAt(gx, gy, sx = null, sy = null) {
-    const obj = (sx !== null ? findObjectAtScreen(sx, sy) : null) || findObjectAt(gx, gy);
+    const hits = findAllObjectsAt(gx, gy, sx, sy);
+    let obj = hits[0] || null;
+    if (hits.length > 1 && state.inspectedObjId) {
+      const curIdx = hits.findIndex(o => o.id === state.inspectedObjId);
+      if (curIdx !== -1) obj = hits[(curIdx + 1) % hits.length];
+    }
     state.inspectedObjId = obj ? obj.id : null;
     if (obj) {
       audio.playClick(640);
