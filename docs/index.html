@@ -2004,6 +2004,28 @@
     return res;
   }
 
+  function findObjectsInBiggestFootprint(gx, gy) {
+    const onTile = findObjectsOnTile(gx, gy);
+    if (onTile.length === 0) return [];
+    let biggest = onTile[0];
+    for (const o of onTile) {
+      if ((o.size || 1) > (biggest.size || 1)) biggest = o;
+    }
+    const bs = biggest.size || 1;
+    if (bs <= 1) return onTile;
+    const bx1 = biggest.x, by1 = biggest.y, bx2 = bx1 + bs, by2 = by1 + bs;
+    const sorted = getSortedObjects();
+    const res = [];
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const o = sorted[i].obj;
+      const os = o.size || 1;
+      if (o.x < bx2 && o.x + os > bx1 && o.y < by2 && o.y + os > by1) {
+        res.push(o);
+      }
+    }
+    return res;
+  }
+
   function findAllObjectsAt(gx, gy, sx = null, sy = null) {
     const sorted = getSortedObjects();
     const hits = [];
@@ -2017,7 +2039,7 @@
         }
       }
     }
-    for (const o of findObjectsOnTile(gx, gy)) {
+    for (const o of findObjectsInBiggestFootprint(gx, gy)) {
       if (!seen.has(o.id)) hits.push(o);
     }
     return hits;
@@ -2983,10 +3005,11 @@
 
     let targetObj = state.inspectedObjId ? state.objects.find(o => o.id === state.inspectedObjId) : null;
     let itemMeta = CATALOG_MAP[state.selectedItem];
+    const siblings = targetObj ? findObjectsInBiggestFootprint(targetObj.x, targetObj.y) : [];
 
     if (targetObj) {
       itemMeta = CATALOG_MAP[targetObj.type];
-      const multi = findObjectsOnTile(targetObj.x, targetObj.y).length > 1;
+      const multi = siblings.length > 1;
       titleEl.textContent = `🎨 ${itemMeta.name}${multi ? ', etc.' : ''}`;
       descEl.textContent = `Tile (${targetObj.x}, ${targetObj.y}) — edits apply live.`;
     } else if (state.selectedTool === 'inspect') {
@@ -3001,29 +3024,26 @@
     if (!itemMeta) return;
     const activeCfg = targetObj || state.config;
 
-    if (targetObj) {
-      const siblings = findObjectsOnTile(targetObj.x, targetObj.y);
-      if (siblings.length > 1) {
-        const sRow = document.createElement('div');
-        sRow.className = 'option-row';
-        sRow.innerHTML = `<label>On this square (${siblings.length}) — click to switch</label>`;
-        const sGroup = document.createElement('div');
-        sGroup.className = 'chip-group';
-        siblings.forEach((sib, idx) => {
-          const chip = document.createElement('div');
-          chip.className = 'chip' + (sib.id === targetObj.id ? ' active' : '');
-          const sibName = (sib.label && sib.label.trim()) || CATALOG_MAP[sib.type]?.name || sib.type;
-          chip.textContent = `${idx + 1}. ${sibName}`;
-          chip.onclick = () => {
-            state.inspectedObjId = sib.id;
-            audio.playClick(600);
-            renderConfigPanel();
-          };
-          sGroup.appendChild(chip);
-        });
-        sRow.appendChild(sGroup);
-        container.appendChild(sRow);
-      }
+    if (targetObj && siblings.length > 1) {
+      const sRow = document.createElement('div');
+      sRow.className = 'option-row';
+      sRow.innerHTML = `<label>On this square (${siblings.length}) — click to switch</label>`;
+      const sGroup = document.createElement('div');
+      sGroup.className = 'chip-group';
+      siblings.forEach((sib, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'chip' + (sib.id === targetObj.id ? ' active' : '');
+        const sibName = (sib.label && sib.label.trim()) || CATALOG_MAP[sib.type]?.name || sib.type;
+        chip.textContent = `${idx + 1}. ${sibName}`;
+        chip.onclick = () => {
+          state.inspectedObjId = sib.id;
+          audio.playClick(600);
+          renderConfigPanel();
+        };
+        sGroup.appendChild(chip);
+      });
+      sRow.appendChild(sGroup);
+      container.appendChild(sRow);
     }
 
     const mutate = (key, val) => {

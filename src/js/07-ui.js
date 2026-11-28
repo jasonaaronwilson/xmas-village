@@ -101,10 +101,11 @@
 
     let targetObj = state.inspectedObjId ? state.objects.find(o => o.id === state.inspectedObjId) : null;
     let itemMeta = CATALOG_MAP[state.selectedItem];
+    const siblings = targetObj ? findObjectsInBiggestFootprint(targetObj.x, targetObj.y) : [];
 
     if (targetObj) {
       itemMeta = CATALOG_MAP[targetObj.type];
-      const multi = findObjectsOnTile(targetObj.x, targetObj.y).length > 1;
+      const multi = siblings.length > 1;
       titleEl.textContent = `🎨 ${itemMeta.name}${multi ? ', etc.' : ''}`;
       descEl.textContent = `Tile (${targetObj.x}, ${targetObj.y}) — edits apply live.`;
     } else if (state.selectedTool === 'inspect') {
@@ -119,29 +120,26 @@
     if (!itemMeta) return;
     const activeCfg = targetObj || state.config;
 
-    if (targetObj) {
-      const siblings = findObjectsOnTile(targetObj.x, targetObj.y);
-      if (siblings.length > 1) {
-        const sRow = document.createElement('div');
-        sRow.className = 'option-row';
-        sRow.innerHTML = `<label>On this square (${siblings.length}) — click to switch</label>`;
-        const sGroup = document.createElement('div');
-        sGroup.className = 'chip-group';
-        siblings.forEach((sib, idx) => {
-          const chip = document.createElement('div');
-          chip.className = 'chip' + (sib.id === targetObj.id ? ' active' : '');
-          const sibName = (sib.label && sib.label.trim()) || CATALOG_MAP[sib.type]?.name || sib.type;
-          chip.textContent = `${idx + 1}. ${sibName}`;
-          chip.onclick = () => {
-            state.inspectedObjId = sib.id;
-            audio.playClick(600);
-            renderConfigPanel();
-          };
-          sGroup.appendChild(chip);
-        });
-        sRow.appendChild(sGroup);
-        container.appendChild(sRow);
-      }
+    if (targetObj && siblings.length > 1) {
+      const sRow = document.createElement('div');
+      sRow.className = 'option-row';
+      sRow.innerHTML = `<label>On this square (${siblings.length}) — click to switch</label>`;
+      const sGroup = document.createElement('div');
+      sGroup.className = 'chip-group';
+      siblings.forEach((sib, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'chip' + (sib.id === targetObj.id ? ' active' : '');
+        const sibName = (sib.label && sib.label.trim()) || CATALOG_MAP[sib.type]?.name || sib.type;
+        chip.textContent = `${idx + 1}. ${sibName}`;
+        chip.onclick = () => {
+          state.inspectedObjId = sib.id;
+          audio.playClick(600);
+          renderConfigPanel();
+        };
+        sGroup.appendChild(chip);
+      });
+      sRow.appendChild(sGroup);
+      container.appendChild(sRow);
     }
 
     const mutate = (key, val) => {

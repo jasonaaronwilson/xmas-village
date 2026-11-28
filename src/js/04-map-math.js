@@ -103,6 +103,28 @@
     return res;
   }
 
+  function findObjectsInBiggestFootprint(gx, gy) {
+    const onTile = findObjectsOnTile(gx, gy);
+    if (onTile.length === 0) return [];
+    let biggest = onTile[0];
+    for (const o of onTile) {
+      if ((o.size || 1) > (biggest.size || 1)) biggest = o;
+    }
+    const bs = biggest.size || 1;
+    if (bs <= 1) return onTile;
+    const bx1 = biggest.x, by1 = biggest.y, bx2 = bx1 + bs, by2 = by1 + bs;
+    const sorted = getSortedObjects();
+    const res = [];
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const o = sorted[i].obj;
+      const os = o.size || 1;
+      if (o.x < bx2 && o.x + os > bx1 && o.y < by2 && o.y + os > by1) {
+        res.push(o);
+      }
+    }
+    return res;
+  }
+
   function findAllObjectsAt(gx, gy, sx = null, sy = null) {
     const sorted = getSortedObjects();
     const hits = [];
@@ -116,7 +138,7 @@
         }
       }
     }
-    for (const o of findObjectsOnTile(gx, gy)) {
+    for (const o of findObjectsInBiggestFootprint(gx, gy)) {
       if (!seen.has(o.id)) hits.push(o);
     }
     return hits;
