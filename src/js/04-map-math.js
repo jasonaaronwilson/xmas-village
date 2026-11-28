@@ -68,21 +68,59 @@
     return null;
   }
 
-  function findObjectAt(gx, gy) {
-    return state.objects.find(o => {
-      const s = o.size || 1;
-      return gx >= o.x && gx < o.x + s && gy >= o.y && gy < o.y + s;
-    });
+  function getObjectMetrics(obj) {
+    const z = state.camera.zoom;
+    const s = obj.size || 1;
+    const sc = obj.scale || 1;
+    const objElev = tileElev(obj.x, obj.y);
+    const anchor = gridToScreen(obj.x + s - 1, obj.y + s - 1, objElev);
+    const ox = (obj.ox || 0) * z;
+    const oy = (obj.oy || 0) * z;
+    const anchorX = anchor.x + ox;
+    const footCenterY = anchor.y + TILE_H * z + oy;
+    const spr = getObjectSprite(obj, 0);
+    const drawW = (spr.width / SPRITE_SS) * z * sc;
+    const drawH = (spr.height / SPRITE_SS) * z * sc;
+    const drawX = anchorX - drawW / 2;
+    const drawY = footCenterY - drawH + 10 * z * sc;
+    return { anchorX, footCenterY, drawX, drawY, drawW, drawH, sc };
   }
 
-  function canPlaceObject(gx, gy, size) {
-    if (gx < 0 || gy < 0 || gx + size > GRID_SIZE || gy + size > GRID_SIZE) return false;
-    for (let dx = 0; dx < size; dx++) {
-      for (let dy = 0; dy < size; dy++) {
-        if (findObjectAt(gx + dx, gy + dy)) return false;
+  function getSortedObjects() {
+    return state.objects
+      .map(obj => ({ obj, m: getObjectMetrics(obj) }))
+      .sort((a, b) => (a.m.footCenterY - b.m.footCenterY) || (a.obj.id - b.obj.id));
+  }
+
+  function findObjectAtScreen(sx, sy) {
+    const sorted = getSortedObjects();
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const { obj, m } = sorted[i];
+      if (sx >= m.drawX && sx <= m.drawX + m.drawW && sy >= m.drawY && sy <= m.drawY + m.drawH) {
+        return obj;
       }
     }
-    return true;
+    return null;
+  }
+
+  function findObjectAt(gx, gy) {
+    const sorted = getSortedObjects();
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const o = sorted[i].obj;
+      const s = o.size || 1;
+      if (gx >= o.x && gx < o.x + s && gy >= o.y && gy < o.y + s) return o;
+    }
+    return null;
+  }
+
+  function canPlaceObject(gx, gy, size, type) {
+    if (gx < 0 || gy < 0 || gx + size > GRID_SIZE || gy + size > GRID_SIZE) return false;
+    // Allow stacking different items/positions on the same square, but prevent accidental exact-spot duplicate
+    const dup = state.objects.find(o =>
+      o.type === type && o.x === gx && o.y === gy &&
+      Math.abs(o.ox || 0) < 2 && Math.abs(o.oy || 0) < 2
+    );
+    return !dup;
   }
 
   // =========================================================================

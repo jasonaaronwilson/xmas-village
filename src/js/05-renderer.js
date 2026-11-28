@@ -336,28 +336,16 @@
       }
     }
 
-    // Objects
-    const sortedObjects = [...state.objects].sort((a, b) => {
-      const da = (a.x + (a.size || 1) - 1) + (a.y + (a.size || 1) - 1);
-      const db = (b.x + (b.size || 1) - 1) + (b.y + (b.size || 1) - 1);
-      return da - db;
-    });
+    // Objects (sorted by ground footCenterY so lower-Y items always draw in front)
+    const sortedObjects = getSortedObjects();
 
     smokeSpawnTimer += dt;
     const shouldSpawnSmoke = smokeSpawnTimer >= 0.35;
     if (shouldSpawnSmoke) smokeSpawnTimer = 0;
 
-    for (const obj of sortedObjects) {
-      const s = obj.size || 1;
-      const objElev = tileElev(obj.x, obj.y);
-      const anchor = gridToScreen(obj.x + s - 1, obj.y + s - 1, objElev);
-      const footCenterY = anchor.y + TILE_H * z;
+    for (const { obj, m } of sortedObjects) {
+      const { anchorX, footCenterY, drawX, drawY, drawW, drawH, sc } = m;
       const spr = getObjectSprite(obj, snowBucket);
-      const sc = obj.scale || 1;
-      const drawW = (spr.width / SPRITE_SS) * z * sc;
-      const drawH = (spr.height / SPRITE_SS) * z * sc;
-      const drawX = anchor.x - drawW / 2;
-      const drawY = footCenterY - drawH + 10 * z * sc;
 
       let bobY = 0;
       if (obj.type === 'carolers' || obj.type === 'skater') {
@@ -367,13 +355,13 @@
       if (obj.type === 'lamppost' || obj.type === 'bonfire' || obj.fireplace) {
         const glowR = (obj.type === 'lamppost' ? 46 : (obj.type === 'bonfire' ? 50 : 36)) * z;
         const gyPos = footCenterY - (TILE_H * z) / 2;
-        const grad = ctx.createRadialGradient(anchor.x, gyPos, 2, anchor.x, gyPos, glowR);
+        const grad = ctx.createRadialGradient(anchorX, gyPos, 2, anchorX, gyPos, glowR);
         const flicker = 0.24 + Math.sin(animClock * 9 + obj.id * 3) * 0.04;
         grad.addColorStop(0, `rgba(253, 224, 71, ${flicker.toFixed(2)})`);
         grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(anchor.x, gyPos, glowR, 0, Math.PI * 2);
+        ctx.arc(anchorX, gyPos, glowR, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -381,27 +369,27 @@
 
       // Smooth vector flames for bonfire
       if (obj.type === 'bonfire') {
-        const fx = anchor.x, fy = footCenterY - 12 * z;
-        const fH = (6 + Math.abs(Math.sin(animClock * 12 + obj.id)) * 5) * z;
+        const fx = anchorX, fy = footCenterY - 12 * z * sc;
+        const fH = (6 + Math.abs(Math.sin(animClock * 12 + obj.id)) * 5) * z * sc;
         ctx.fillStyle = '#f97316';
         ctx.beginPath();
-        ctx.moveTo(fx - 4 * z, fy);
-        ctx.quadraticCurveTo(fx - 2 * z, fy - fH, fx, fy - fH);
-        ctx.quadraticCurveTo(fx + 2 * z, fy - fH, fx + 4 * z, fy);
+        ctx.moveTo(fx - 4 * z * sc, fy);
+        ctx.quadraticCurveTo(fx - 2 * z * sc, fy - fH, fx, fy - fH);
+        ctx.quadraticCurveTo(fx + 2 * z * sc, fy - fH, fx + 4 * z * sc, fy);
         ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#fde047';
         ctx.beginPath();
-        ctx.moveTo(fx - 2 * z, fy);
-        ctx.quadraticCurveTo(fx, fy - fH * 0.7, fx + 2 * z, fy);
+        ctx.moveTo(fx - 2 * z * sc, fy);
+        ctx.quadraticCurveTo(fx, fy - fH * 0.7, fx + 2 * z * sc, fy);
         ctx.closePath(); ctx.fill();
       }
 
       if (obj.lights && obj.lights !== 'none') {
-        drawChristmasLights(ctx, obj, anchor.x, footCenterY, z * sc);
+        drawChristmasLights(ctx, obj, anchorX, footCenterY, z * sc);
       }
 
       if (shouldSpawnSmoke && obj.fireplace && CATALOG_MAP[obj.type]?.hasFireplace) {
-        spawnSmoke(anchor.x + (obj.flip ? -7 : 7) * z * sc, footCenterY - 48 * z * sc);
+        spawnSmoke(anchorX + (obj.flip ? -7 : 7) * z * sc, footCenterY - 48 * z * sc);
       }
 
       if (!state.snowMode && state.inspectedObjId === obj.id) {
@@ -416,7 +404,7 @@
         ctx.save();
         ctx.font = '600 11px Segoe UI, system-ui, sans-serif';
         const tw = ctx.measureText(obj.label).width;
-        const px = anchor.x - tw / 2 - 6;
+        const px = anchorX - tw / 2 - 6;
         const py = drawY - 14;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
         ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
@@ -428,7 +416,7 @@
         ctx.fillStyle = '#fde68a';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(obj.label, anchor.x, py + 9.5);
+        ctx.fillText(obj.label, anchorX, py + 9.5);
         ctx.restore();
       }
     }

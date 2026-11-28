@@ -217,27 +217,33 @@
     }
 
     if (targetObj) {
-      const curScale = targetObj.scale || 1;
-      const sRow = document.createElement('div');
-      sRow.className = 'option-row';
-      const sLbl = document.createElement('label');
-      sLbl.innerHTML = `<span>📏 Size</span><span>${Math.round(curScale * 100)}%</span>`;
-      const sInput = document.createElement('input');
-      sInput.type = 'range';
-      sInput.min = '0.1';
-      sInput.max = '1.5';
-      sInput.step = '0.05';
-      sInput.value = String(curScale);
-      sInput.style.width = '100%';
-      sInput.style.accentColor = 'var(--accent-gold)';
-      sInput.oninput = () => {
-        targetObj.scale = Number(sInput.value);
-        sLbl.lastElementChild.textContent = `${Math.round(targetObj.scale * 100)}%`;
-        autoSave();
+      const addSlider = (title, min, max, step, val, fmt, onVal) => {
+        const row = document.createElement('div');
+        row.className = 'option-row';
+        const lbl = document.createElement('label');
+        lbl.innerHTML = `<span>${title}</span><span>${fmt(val)}</span>`;
+        const inp = document.createElement('input');
+        inp.type = 'range';
+        inp.min = String(min);
+        inp.max = String(max);
+        inp.step = String(step);
+        inp.value = String(val);
+        inp.style.width = '100%';
+        inp.style.accentColor = 'var(--accent-gold)';
+        inp.oninput = () => {
+          const v = Number(inp.value);
+          onVal(v);
+          lbl.lastElementChild.textContent = fmt(v);
+          autoSave();
+        };
+        row.appendChild(lbl);
+        row.appendChild(inp);
+        container.appendChild(row);
       };
-      sRow.appendChild(sLbl);
-      sRow.appendChild(sInput);
-      container.appendChild(sRow);
+
+      addSlider('📏 Size', 0.1, 1.5, 0.05, targetObj.scale || 1, v => `${Math.round(v * 100)}%`, v => { targetObj.scale = v; });
+      addSlider('↔️ Position X', -36, 36, 1, targetObj.ox || 0, v => `${v > 0 ? '+' : ''}${v}px`, v => { targetObj.ox = v; });
+      addSlider('↕️ Position Y (front)', -24, 24, 1, targetObj.oy || 0, v => `${v > 0 ? '+' : ''}${v}px`, v => { targetObj.oy = v; });
 
       const lRow = document.createElement('div');
       lRow.className = 'option-row';

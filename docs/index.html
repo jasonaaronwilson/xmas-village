@@ -1969,21 +1969,59 @@
     return null;
   }
 
-  function findObjectAt(gx, gy) {
-    return state.objects.find(o => {
-      const s = o.size || 1;
-      return gx >= o.x && gx < o.x + s && gy >= o.y && gy < o.y + s;
-    });
+  function getObjectMetrics(obj) {
+    const z = state.camera.zoom;
+    const s = obj.size || 1;
+    const sc = obj.scale || 1;
+    const objElev = tileElev(obj.x, obj.y);
+    const anchor = gridToScreen(obj.x + s - 1, obj.y + s - 1, objElev);
+    const ox = (obj.ox || 0) * z;
+    const oy = (obj.oy || 0) * z;
+    const anchorX = anchor.x + ox;
+    const footCenterY = anchor.y + TILE_H * z + oy;
+    const spr = getObjectSprite(obj, 0);
+    const drawW = (spr.width / SPRITE_SS) * z * sc;
+    const drawH = (spr.height / SPRITE_SS) * z * sc;
+    const drawX = anchorX - drawW / 2;
+    const drawY = footCenterY - drawH + 10 * z * sc;
+    return { anchorX, footCenterY, drawX, drawY, drawW, drawH, sc };
   }
 
-  function canPlaceObject(gx, gy, size) {
-    if (gx < 0 || gy < 0 || gx + size > GRID_SIZE || gy + size > GRID_SIZE) return false;
-    for (let dx = 0; dx < size; dx++) {
-      for (let dy = 0; dy < size; dy++) {
-        if (findObjectAt(gx + dx, gy + dy)) return false;
+  function getSortedObjects() {
+    return state.objects
+      .map(obj => ({ obj, m: getObjectMetrics(obj) }))
+      .sort((a, b) => (a.m.footCenterY - b.m.footCenterY) || (a.obj.id - b.obj.id));
+  }
+
+  function findObjectAtScreen(sx, sy) {
+    const sorted = getSortedObjects();
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const { obj, m } = sorted[i];
+      if (sx >= m.drawX && sx <= m.drawX + m.drawW && sy >= m.drawY && sy <= m.drawY + m.drawH) {
+        return obj;
       }
     }
-    return true;
+    return null;
+  }
+
+  function findObjectAt(gx, gy) {
+    const sorted = getSortedObjects();
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const o = sorted[i].obj;
+      const s = o.size || 1;
+      if (gx >= o.x && gx < o.x + s && gy >= o.y && gy < o.y + s) return o;
+    }
+    return null;
+  }
+
+  function canPlaceObject(gx, gy, size, type) {
+    if (gx < 0 || gy < 0 || gx + size > GRID_SIZE || gy + size > GRID_SIZE) return false;
+    // Allow stacking different items/positions on the same square, but prevent accidental exact-spot duplicate
+    const dup = state.objects.find(o =>
+      o.type === type && o.x === gx && o.y === gy &&
+      Math.abs(o.ox || 0) < 2 && Math.abs(o.oy || 0) < 2
+    );
+    return !dup;
   }
 
   // =========================================================================
@@ -2370,28 +2408,16 @@
       }
     }
 
-    // Objects
-    const sortedObjects = [...state.objects].sort((a, b) => {
-      const da = (a.x + (a.size || 1) - 1) + (a.y + (a.size || 1) - 1);
-      const db = (b.x + (b.size || 1) - 1) + (b.y + (b.size || 1) - 1);
-      return da - db;
-    });
+    // Objects (sorted by ground footCenterY so lower-Y items always draw in front)
+    const sortedObjects = getSortedObjects();
 
     smokeSpawnTimer += dt;
     const shouldSpawnSmoke = smokeSpawnTimer >= 0.35;
     if (shouldSpawnSmoke) smokeSpawnTimer = 0;
 
-    for (const obj of sortedObjects) {
-      const s = obj.size || 1;
-      const objElev = tileElev(obj.x, obj.y);
-      const anchor = gridToScreen(obj.x + s - 1, obj.y + s - 1, objElev);
-      const footCenterY = anchor.y + TILE_H * z;
+    for (const { obj, m } of sortedObjects) {
+      const { anchorX, footCenterY, drawX, drawY, drawW, drawH, sc } = m;
       const spr = getObjectSprite(obj, snowBucket);
-      const sc = obj.scale || 1;
-      const drawW = (spr.width / SPRITE_SS) * z * sc;
-      const drawH = (spr.height / SPRITE_SS) * z * sc;
-      const drawX = anchor.x - drawW / 2;
-      const drawY = footCenterY - drawH + 10 * z * sc;
 
       let bobY = 0;
       if (obj.type === 'carolers' || obj.type === 'skater') {
@@ -2401,13 +2427,13 @@
       if (obj.type === 'lamppost' || obj.type === 'bonfire' || obj.fireplace) {
         const glowR = (obj.type === 'lamppost' ? 46 : (obj.type === 'bonfire' ? 50 : 36)) * z;
         const gyPos = footCenterY - (TILE_H * z) / 2;
-        const grad = ctx.createRadialGradient(anchor.x, gyPos, 2, anchor.x, gyPos, glowR);
+        const grad = ctx.createRadialGradient(anchorX, gyPos, 2, anchorX, gyPos, glowR);
         const flicker = 0.24 + Math.sin(animClock * 9 + obj.id * 3) * 0.04;
         grad.addColorStop(0, `rgba(253, 224, 71, ${flicker.toFixed(2)})`);
         grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(anchor.x, gyPos, glowR, 0, Math.PI * 2);
+        ctx.arc(anchorX, gyPos, glowR, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -2415,27 +2441,27 @@
 
       // Smooth vector flames for bonfire
       if (obj.type === 'bonfire') {
-        const fx = anchor.x, fy = footCenterY - 12 * z;
-        const fH = (6 + Math.abs(Math.sin(animClock * 12 + obj.id)) * 5) * z;
+        const fx = anchorX, fy = footCenterY - 12 * z * sc;
+        const fH = (6 + Math.abs(Math.sin(animClock * 12 + obj.id)) * 5) * z * sc;
         ctx.fillStyle = '#f97316';
         ctx.beginPath();
-        ctx.moveTo(fx - 4 * z, fy);
-        ctx.quadraticCurveTo(fx - 2 * z, fy - fH, fx, fy - fH);
-        ctx.quadraticCurveTo(fx + 2 * z, fy - fH, fx + 4 * z, fy);
+        ctx.moveTo(fx - 4 * z * sc, fy);
+        ctx.quadraticCurveTo(fx - 2 * z * sc, fy - fH, fx, fy - fH);
+        ctx.quadraticCurveTo(fx + 2 * z * sc, fy - fH, fx + 4 * z * sc, fy);
         ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#fde047';
         ctx.beginPath();
-        ctx.moveTo(fx - 2 * z, fy);
-        ctx.quadraticCurveTo(fx, fy - fH * 0.7, fx + 2 * z, fy);
+        ctx.moveTo(fx - 2 * z * sc, fy);
+        ctx.quadraticCurveTo(fx, fy - fH * 0.7, fx + 2 * z * sc, fy);
         ctx.closePath(); ctx.fill();
       }
 
       if (obj.lights && obj.lights !== 'none') {
-        drawChristmasLights(ctx, obj, anchor.x, footCenterY, z * sc);
+        drawChristmasLights(ctx, obj, anchorX, footCenterY, z * sc);
       }
 
       if (shouldSpawnSmoke && obj.fireplace && CATALOG_MAP[obj.type]?.hasFireplace) {
-        spawnSmoke(anchor.x + (obj.flip ? -7 : 7) * z * sc, footCenterY - 48 * z * sc);
+        spawnSmoke(anchorX + (obj.flip ? -7 : 7) * z * sc, footCenterY - 48 * z * sc);
       }
 
       if (!state.snowMode && state.inspectedObjId === obj.id) {
@@ -2450,7 +2476,7 @@
         ctx.save();
         ctx.font = '600 11px Segoe UI, system-ui, sans-serif';
         const tw = ctx.measureText(obj.label).width;
-        const px = anchor.x - tw / 2 - 6;
+        const px = anchorX - tw / 2 - 6;
         const py = drawY - 14;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
         ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
@@ -2462,7 +2488,7 @@
         ctx.fillStyle = '#fde68a';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(obj.label, anchor.x, py + 9.5);
+        ctx.fillText(obj.label, anchorX, py + 9.5);
         ctx.restore();
       }
     }
@@ -2641,13 +2667,13 @@
     const tile = screenToGrid(e.clientX, e.clientY);
     if (!tile) return;
     if (e.button === 2) {
-      isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y); return;
+      isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y, e.clientX, e.clientY); return;
     }
     if (e.button === 0) {
       if (state.selectedTool === 'inspect') {
-        inspectAt(tile.x, tile.y);
+        inspectAt(tile.x, tile.y, e.clientX, e.clientY);
       } else if (state.selectedTool === 'erase') {
-        isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y);
+        isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y, e.clientX, e.clientY);
       } else {
         isPainting = true; paintUndoPushed = false; placeAt(tile.x, tile.y);
       }
@@ -2742,13 +2768,14 @@
       audio.playClick(420); autoSave(); return;
     }
     const sz = item.size || 1;
-    if (!canPlaceObject(gx, gy, sz)) return;
+    if (!canPlaceObject(gx, gy, sz, item.id)) return;
     pushUndo();
     const isTree = (item.id === 'pine' || item.id === 'grandtree');
     const initScale = isTree ? Math.round((0.80 + Math.random() * 0.40) * 20) / 20 : 1;
     const newObj = {
       id: state.nextObjId++,
       type: item.id, x: gx, y: gy, size: sz,
+      ox: 0, oy: 0,
       scale: initScale,
       color: state.config.color,
       lights: item.hasLights ? state.config.lights : 'none',
@@ -2766,8 +2793,8 @@
     audio.playClick(580); autoSave();
   }
 
-  function eraseAt(gx, gy) {
-    const obj = findObjectAt(gx, gy);
+  function eraseAt(gx, gy, sx = null, sy = null) {
+    const obj = (sx !== null ? findObjectAtScreen(sx, sy) : null) || findObjectAt(gx, gy);
     if (obj) {
       if (!paintUndoPushed) { pushUndo(); paintUndoPushed = true; }
       state.objects = state.objects.filter(o => o.id !== obj.id);
@@ -2780,8 +2807,8 @@
     }
   }
 
-  function inspectAt(gx, gy) {
-    const obj = findObjectAt(gx, gy);
+  function inspectAt(gx, gy, sx = null, sy = null) {
+    const obj = (sx !== null ? findObjectAtScreen(sx, sy) : null) || findObjectAt(gx, gy);
     state.inspectedObjId = obj ? obj.id : null;
     if (obj) {
       audio.playClick(640);
@@ -3043,27 +3070,33 @@
     }
 
     if (targetObj) {
-      const curScale = targetObj.scale || 1;
-      const sRow = document.createElement('div');
-      sRow.className = 'option-row';
-      const sLbl = document.createElement('label');
-      sLbl.innerHTML = `<span>📏 Size</span><span>${Math.round(curScale * 100)}%</span>`;
-      const sInput = document.createElement('input');
-      sInput.type = 'range';
-      sInput.min = '0.1';
-      sInput.max = '1.5';
-      sInput.step = '0.05';
-      sInput.value = String(curScale);
-      sInput.style.width = '100%';
-      sInput.style.accentColor = 'var(--accent-gold)';
-      sInput.oninput = () => {
-        targetObj.scale = Number(sInput.value);
-        sLbl.lastElementChild.textContent = `${Math.round(targetObj.scale * 100)}%`;
-        autoSave();
+      const addSlider = (title, min, max, step, val, fmt, onVal) => {
+        const row = document.createElement('div');
+        row.className = 'option-row';
+        const lbl = document.createElement('label');
+        lbl.innerHTML = `<span>${title}</span><span>${fmt(val)}</span>`;
+        const inp = document.createElement('input');
+        inp.type = 'range';
+        inp.min = String(min);
+        inp.max = String(max);
+        inp.step = String(step);
+        inp.value = String(val);
+        inp.style.width = '100%';
+        inp.style.accentColor = 'var(--accent-gold)';
+        inp.oninput = () => {
+          const v = Number(inp.value);
+          onVal(v);
+          lbl.lastElementChild.textContent = fmt(v);
+          autoSave();
+        };
+        row.appendChild(lbl);
+        row.appendChild(inp);
+        container.appendChild(row);
       };
-      sRow.appendChild(sLbl);
-      sRow.appendChild(sInput);
-      container.appendChild(sRow);
+
+      addSlider('📏 Size', 0.1, 1.5, 0.05, targetObj.scale || 1, v => `${Math.round(v * 100)}%`, v => { targetObj.scale = v; });
+      addSlider('↔️ Position X', -36, 36, 1, targetObj.ox || 0, v => `${v > 0 ? '+' : ''}${v}px`, v => { targetObj.ox = v; });
+      addSlider('↕️ Position Y (front)', -24, 24, 1, targetObj.oy || 0, v => `${v > 0 ? '+' : ''}${v}px`, v => { targetObj.oy = v; });
 
       const lRow = document.createElement('div');
       lRow.className = 'option-row';

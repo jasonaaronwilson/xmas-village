@@ -17,13 +17,13 @@
     const tile = screenToGrid(e.clientX, e.clientY);
     if (!tile) return;
     if (e.button === 2) {
-      isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y); return;
+      isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y, e.clientX, e.clientY); return;
     }
     if (e.button === 0) {
       if (state.selectedTool === 'inspect') {
-        inspectAt(tile.x, tile.y);
+        inspectAt(tile.x, tile.y, e.clientX, e.clientY);
       } else if (state.selectedTool === 'erase') {
-        isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y);
+        isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y, e.clientX, e.clientY);
       } else {
         isPainting = true; paintUndoPushed = false; placeAt(tile.x, tile.y);
       }
@@ -118,13 +118,14 @@
       audio.playClick(420); autoSave(); return;
     }
     const sz = item.size || 1;
-    if (!canPlaceObject(gx, gy, sz)) return;
+    if (!canPlaceObject(gx, gy, sz, item.id)) return;
     pushUndo();
     const isTree = (item.id === 'pine' || item.id === 'grandtree');
     const initScale = isTree ? Math.round((0.80 + Math.random() * 0.40) * 20) / 20 : 1;
     const newObj = {
       id: state.nextObjId++,
       type: item.id, x: gx, y: gy, size: sz,
+      ox: 0, oy: 0,
       scale: initScale,
       color: state.config.color,
       lights: item.hasLights ? state.config.lights : 'none',
@@ -142,8 +143,8 @@
     audio.playClick(580); autoSave();
   }
 
-  function eraseAt(gx, gy) {
-    const obj = findObjectAt(gx, gy);
+  function eraseAt(gx, gy, sx = null, sy = null) {
+    const obj = (sx !== null ? findObjectAtScreen(sx, sy) : null) || findObjectAt(gx, gy);
     if (obj) {
       if (!paintUndoPushed) { pushUndo(); paintUndoPushed = true; }
       state.objects = state.objects.filter(o => o.id !== obj.id);
@@ -156,8 +157,8 @@
     }
   }
 
-  function inspectAt(gx, gy) {
-    const obj = findObjectAt(gx, gy);
+  function inspectAt(gx, gy, sx = null, sy = null) {
+    const obj = (sx !== null ? findObjectAtScreen(sx, sy) : null) || findObjectAt(gx, gy);
     state.inspectedObjId = obj ? obj.id : null;
     if (obj) {
       audio.playClick(640);
