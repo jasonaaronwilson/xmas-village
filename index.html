@@ -2387,10 +2387,11 @@
       const anchor = gridToScreen(obj.x + s - 1, obj.y + s - 1, objElev);
       const footCenterY = anchor.y + TILE_H * z;
       const spr = getObjectSprite(obj, snowBucket);
-      const drawW = (spr.width / SPRITE_SS) * z;
-      const drawH = (spr.height / SPRITE_SS) * z;
+      const sc = obj.scale || 1;
+      const drawW = (spr.width / SPRITE_SS) * z * sc;
+      const drawH = (spr.height / SPRITE_SS) * z * sc;
       const drawX = anchor.x - drawW / 2;
-      const drawY = footCenterY - drawH + 10 * z;
+      const drawY = footCenterY - drawH + 10 * z * sc;
 
       let bobY = 0;
       if (obj.type === 'carolers' || obj.type === 'skater') {
@@ -2430,11 +2431,11 @@
       }
 
       if (obj.lights && obj.lights !== 'none') {
-        drawChristmasLights(ctx, obj, anchor.x, footCenterY, z);
+        drawChristmasLights(ctx, obj, anchor.x, footCenterY, z * sc);
       }
 
       if (shouldSpawnSmoke && obj.fireplace && CATALOG_MAP[obj.type]?.hasFireplace) {
-        spawnSmoke(anchor.x + (obj.flip ? -7 : 7) * z, footCenterY - 48 * z);
+        spawnSmoke(anchor.x + (obj.flip ? -7 : 7) * z * sc, footCenterY - 48 * z * sc);
       }
 
       if (!state.snowMode && state.inspectedObjId === obj.id) {
@@ -2743,9 +2744,12 @@
     const sz = item.size || 1;
     if (!canPlaceObject(gx, gy, sz)) return;
     pushUndo();
+    const isTree = (item.id === 'pine' || item.id === 'grandtree');
+    const initScale = isTree ? Math.round((0.80 + Math.random() * 0.40) * 20) / 20 : 1;
     const newObj = {
       id: state.nextObjId++,
       type: item.id, x: gx, y: gy, size: sz,
+      scale: initScale,
       color: state.config.color,
       lights: item.hasLights ? state.config.lights : 'none',
       lightMode: state.config.lightMode,
@@ -3039,6 +3043,28 @@
     }
 
     if (targetObj) {
+      const curScale = targetObj.scale || 1;
+      const sRow = document.createElement('div');
+      sRow.className = 'option-row';
+      const sLbl = document.createElement('label');
+      sLbl.innerHTML = `<span>📏 Size</span><span>${Math.round(curScale * 100)}%</span>`;
+      const sInput = document.createElement('input');
+      sInput.type = 'range';
+      sInput.min = '0.1';
+      sInput.max = '1.5';
+      sInput.step = '0.05';
+      sInput.value = String(curScale);
+      sInput.style.width = '100%';
+      sInput.style.accentColor = 'var(--accent-gold)';
+      sInput.oninput = () => {
+        targetObj.scale = Number(sInput.value);
+        sLbl.lastElementChild.textContent = `${Math.round(targetObj.scale * 100)}%`;
+        autoSave();
+      };
+      sRow.appendChild(sLbl);
+      sRow.appendChild(sInput);
+      container.appendChild(sRow);
+
       const lRow = document.createElement('div');
       lRow.className = 'option-row';
       lRow.innerHTML = `<label>🏷️ Landmark Label (for Snow Tour)</label>`;
@@ -3234,6 +3260,7 @@
         horseColor: opts.horseColor || 'white',
         label: opts.label || '',
         note: opts.note || '',
+        scale: opts.scale || 1,
       });
     };
 
@@ -3268,7 +3295,10 @@
       [mid + 6, mid - 6], [mid + 8, mid - 3], [mid - 9, mid + 5], [mid - 7, mid + 7],
       [mid - 3, mid + 8], [mid + 9, mid + 2], [mid + 10, mid + 6], [mid + 5, mid - 5]
     ];
-    trees.forEach(([x, y], i) => add('pine', x, y, { lights: i % 2 === 0 ? 'warm' : 'none' }));
+    trees.forEach(([x, y], i) => add('pine', x, y, {
+      lights: i % 2 === 0 ? 'warm' : 'none',
+      scale: Math.round((0.80 + Math.random() * 0.40) * 20) / 20,
+    }));
 
     state.nextObjId = id;
     state.greeting = {

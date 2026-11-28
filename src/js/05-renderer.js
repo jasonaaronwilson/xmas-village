@@ -353,10 +353,11 @@
       const anchor = gridToScreen(obj.x + s - 1, obj.y + s - 1, objElev);
       const footCenterY = anchor.y + TILE_H * z;
       const spr = getObjectSprite(obj, snowBucket);
-      const drawW = (spr.width / SPRITE_SS) * z;
-      const drawH = (spr.height / SPRITE_SS) * z;
+      const sc = obj.scale || 1;
+      const drawW = (spr.width / SPRITE_SS) * z * sc;
+      const drawH = (spr.height / SPRITE_SS) * z * sc;
       const drawX = anchor.x - drawW / 2;
-      const drawY = footCenterY - drawH + 10 * z;
+      const drawY = footCenterY - drawH + 10 * z * sc;
 
       let bobY = 0;
       if (obj.type === 'carolers' || obj.type === 'skater') {
@@ -396,11 +397,11 @@
       }
 
       if (obj.lights && obj.lights !== 'none') {
-        drawChristmasLights(ctx, obj, anchor.x, footCenterY, z);
+        drawChristmasLights(ctx, obj, anchor.x, footCenterY, z * sc);
       }
 
       if (shouldSpawnSmoke && obj.fireplace && CATALOG_MAP[obj.type]?.hasFireplace) {
-        spawnSmoke(anchor.x + (obj.flip ? -7 : 7) * z, footCenterY - 48 * z);
+        spawnSmoke(anchor.x + (obj.flip ? -7 : 7) * z * sc, footCenterY - 48 * z * sc);
       }
 
       if (!state.snowMode && state.inspectedObjId === obj.id) {

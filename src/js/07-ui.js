@@ -217,6 +217,28 @@
     }
 
     if (targetObj) {
+      const curScale = targetObj.scale || 1;
+      const sRow = document.createElement('div');
+      sRow.className = 'option-row';
+      const sLbl = document.createElement('label');
+      sLbl.innerHTML = `<span>📏 Size</span><span>${Math.round(curScale * 100)}%</span>`;
+      const sInput = document.createElement('input');
+      sInput.type = 'range';
+      sInput.min = '0.1';
+      sInput.max = '1.5';
+      sInput.step = '0.05';
+      sInput.value = String(curScale);
+      sInput.style.width = '100%';
+      sInput.style.accentColor = 'var(--accent-gold)';
+      sInput.oninput = () => {
+        targetObj.scale = Number(sInput.value);
+        sLbl.lastElementChild.textContent = `${Math.round(targetObj.scale * 100)}%`;
+        autoSave();
+      };
+      sRow.appendChild(sLbl);
+      sRow.appendChild(sInput);
+      container.appendChild(sRow);
+
       const lRow = document.createElement('div');
       lRow.className = 'option-row';
       lRow.innerHTML = `<label>🏷️ Landmark Label (for Snow Tour)</label>`;
@@ -412,6 +434,7 @@
         horseColor: opts.horseColor || 'white',
         label: opts.label || '',
         note: opts.note || '',
+        scale: opts.scale || 1,
       });
     };
 
@@ -446,7 +469,10 @@
       [mid + 6, mid - 6], [mid + 8, mid - 3], [mid - 9, mid + 5], [mid - 7, mid + 7],
       [mid - 3, mid + 8], [mid + 9, mid + 2], [mid + 10, mid + 6], [mid + 5, mid - 5]
     ];
-    trees.forEach(([x, y], i) => add('pine', x, y, { lights: i % 2 === 0 ? 'warm' : 'none' }));
+    trees.forEach(([x, y], i) => add('pine', x, y, {
+      lights: i % 2 === 0 ? 'warm' : 'none',
+      scale: Math.round((0.80 + Math.random() * 0.40) * 20) / 20,
+    }));
 
     state.nextObjId = id;
     state.greeting = {

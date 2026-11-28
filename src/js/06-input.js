@@ -120,9 +120,12 @@
     const sz = item.size || 1;
     if (!canPlaceObject(gx, gy, sz)) return;
     pushUndo();
+    const isTree = (item.id === 'pine' || item.id === 'grandtree');
+    const initScale = isTree ? Math.round((0.80 + Math.random() * 0.40) * 20) / 20 : 1;
     const newObj = {
       id: state.nextObjId++,
       type: item.id, x: gx, y: gy, size: sz,
+      scale: initScale,
       color: state.config.color,
       lights: item.hasLights ? state.config.lights : 'none',
       lightMode: state.config.lightMode,
