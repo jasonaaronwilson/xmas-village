@@ -10,13 +10,10 @@
   }
 
   function openDockDialog(id) {
-    const already = document.getElementById(id).classList.contains('open');
     closeAllDockDialogs();
-    if (!already) {
-      document.getElementById(id).classList.add('open');
-      if (id === 'dialog-build') document.getElementById('btn-dock-build').classList.add('dialog-open');
-      if (id !== 'dialog-options') dockZoneEntered = true;
-    }
+    document.getElementById(id).classList.add('open');
+    if (id === 'dialog-build') document.getElementById('btn-dock-build').classList.add('dialog-open');
+    if (id !== 'dialog-options') dockZoneEntered = true;
   }
 
   function toggleDockDialog(id) {
@@ -102,19 +99,17 @@
     const container = document.getElementById('config-options-container');
     container.innerHTML = '';
 
-    let targetObj = null;
+    let targetObj = state.inspectedObjId ? state.objects.find(o => o.id === state.inspectedObjId) : null;
     let itemMeta = CATALOG_MAP[state.selectedItem];
 
-    if (state.selectedTool === 'inspect') {
-      targetObj = state.objects.find(o => o.id === state.inspectedObjId);
-      if (!targetObj) {
-        titleEl.textContent = '🔍 Inspect Mode';
-        descEl.textContent = 'Click any building or feature on the map to customize it.';
-        return;
-      }
+    if (targetObj) {
       itemMeta = CATALOG_MAP[targetObj.type];
       titleEl.textContent = `🎨 ${itemMeta.name}`;
       descEl.textContent = `Tile (${targetObj.x}, ${targetObj.y}) — edits apply live.`;
+    } else if (state.selectedTool === 'inspect') {
+      titleEl.textContent = 'Select Item';
+      descEl.textContent = 'Click any building or feature on the map to customize it.';
+      return;
     } else {
       titleEl.textContent = itemMeta ? `🎨 ${itemMeta.name}` : '🎨 Customize';
       descEl.textContent = itemMeta ? itemMeta.desc : '';

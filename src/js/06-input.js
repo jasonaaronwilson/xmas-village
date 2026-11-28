@@ -120,7 +120,7 @@
     const sz = item.size || 1;
     if (!canPlaceObject(gx, gy, sz)) return;
     pushUndo();
-    state.objects.push({
+    const newObj = {
       id: state.nextObjId++,
       type: item.id, x: gx, y: gy, size: sz,
       color: state.config.color,
@@ -129,7 +129,13 @@
       fireplace: item.hasFireplace ? state.config.fireplace : false,
       flip: item.hasFlip ? state.config.flip : false,
       horseColor: item.hasHorseColor ? state.config.horseColor : 'white',
-    });
+      label: '',
+      note: '',
+    };
+    state.objects.push(newObj);
+    state.inspectedObjId = newObj.id;
+    renderConfigPanel();
+    openDockDialog('dialog-options');
     audio.playClick(580); autoSave();
   }
 
