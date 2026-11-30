@@ -478,7 +478,7 @@
 
     const isBig = obj.size === 2;
     const W = isBig ? 160 : 80;
-    const H = obj.type === 'cathedral' ? 160 : (isBig ? 132 : 96);
+    const H = obj.type === 'cathedral' ? 160 : (obj.type === 'cityhall' ? 150 : (isBig ? 132 : 96));
     const { c, ctx } = makeVectorCanvas(W, H);
     const cx = W / 2;
     const by = H - 10;
@@ -492,21 +492,24 @@
     ctx.ellipse(cx, by - (isBig ? 18 : 9), isBig ? 46 : 20, isBig ? 22 : 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (obj.type === 'cottage_svg') {
-      const entry = getSvgAsset('cottage_svg', typeof SVG_COTTAGE_URI !== 'undefined' ? SVG_COTTAGE_URI : null);
-      return drawSvgAsset(ctx, c, key, W, entry, 14, 2, 132, 122, obj.flip);
-    }
-    if (obj.type === 'bakery') {
-      const entry = getSvgAsset('bakery', typeof SVG_BAKERY_URI !== 'undefined' ? SVG_BAKERY_URI : null);
-      return drawSvgAsset(ctx, c, key, W, entry, 4, 10, 72, 78, obj.flip);
-    }
-    if (obj.type === 'cathedral') {
-      const entry = getSvgAsset('cathedral', typeof SVG_CATHEDRAL_URI !== 'undefined' ? SVG_CATHEDRAL_URI : null);
-      return drawSvgAsset(ctx, c, key, W, entry, 22, 4, 116, 146, obj.flip);
-    }
-    if (obj.type === 'carriage') {
-      const entry = getSvgAsset('carriage', typeof SVG_CARRIAGE_URI !== 'undefined' ? SVG_CARRIAGE_URI : null);
-      return drawSvgAsset(ctx, c, key, W, entry, 2, 26, 76, 62, obj.flip);
+    const svgSpecs = {
+      cottage_svg: [typeof SVG_COTTAGE_URI !== 'undefined' ? SVG_COTTAGE_URI : null, 14, 2, 132, 122],
+      bakery:      [typeof SVG_BAKERY_URI !== 'undefined' ? SVG_BAKERY_URI : null, 4, 10, 72, 78],
+      cathedral:   [typeof SVG_CATHEDRAL_URI !== 'undefined' ? SVG_CATHEDRAL_URI : null, 22, 4, 116, 146],
+      carriage:    [typeof SVG_CARRIAGE_URI !== 'undefined' ? SVG_CARRIAGE_URI : null, 2, 26, 76, 62],
+      skier:       [typeof SVG_SKIER_URI !== 'undefined' ? SVG_SKIER_URI : null, 4, 35, 72, 47],
+      barn:        [typeof SVG_BARN_URI !== 'undefined' ? SVG_BARN_URI : null, 20, 2, 119, 122],
+      bobsled:     [typeof SVG_BOBSLED_URI !== 'undefined' ? SVG_BOBSLED_URI : null, 3, 35, 74, 47],
+      firedept:    [typeof SVG_FIREDEPT_URI !== 'undefined' ? SVG_FIREDEPT_URI : null, 20, 2, 119, 124],
+      cityhall:    [typeof SVG_CITYHALL_URI !== 'undefined' ? SVG_CITYHALL_URI : null, 28, 2, 103, 138],
+      iceshack:    [typeof SVG_ICESHACK_URI !== 'undefined' ? SVG_ICESHACK_URI : null, 4, 20, 72, 64],
+      castle:      [typeof SVG_CASTLE_URI !== 'undefined' ? SVG_CASTLE_URI : null, 6, 9, 148, 115],
+      surrey:      [typeof SVG_SURREY_URI !== 'undefined' ? SVG_SURREY_URI : null, 3, 25, 74, 59],
+      chalet:      [typeof SVG_CHALET_URI !== 'undefined' ? SVG_CHALET_URI : null, 4, 7, 72, 79],
+    };
+    if (svgSpecs[obj.type]) {
+      const [uri, dx, dy, dw, dh] = svgSpecs[obj.type];
+      return drawSvgAsset(ctx, c, key, W, getSvgAsset(obj.type, uri), dx, dy, dw, dh, obj.flip);
     }
 
     if (obj.type === 'cottage') {

@@ -63,6 +63,12 @@
     { id: 'school',     cat: 'buildings', name: 'Village School',   type: 'object', size: 2, hasColor: true, hasLights: true, hasFireplace: true, hasFlip: true, desc: '2x2 storybook schoolhouse with bell cupola.' },
     { id: 'hospital',   cat: 'buildings', name: 'Cottage Hospital', type: 'object', size: 2, hasColor: true, hasLights: true, hasFireplace: true, hasFlip: true, desc: '2x2 village clinic with red cross & warm wards.' },
     { id: 'inn',        cat: 'buildings', name: 'Village Inn',      type: 'object', size: 2, hasColor: true, hasLights: true, hasFireplace: true, hasFlip: true, desc: '2x2 two-story tavern & inn with twin chimneys.' },
+    { id: 'chalet',     cat: 'buildings', name: 'Swiss Chalet',     type: 'object', size: 1, hasColor: false, hasLights: true, hasFireplace: true, hasFlip: true, desc: 'Alpine timber chalet with snowy eaves & warm glow.' },
+    { id: 'iceshack',   cat: 'buildings', name: 'Ice Shack',        type: 'object', size: 1, hasColor: false, hasLights: true, hasFireplace: true, hasFlip: true, desc: 'Cozy winter ice-fishing shack.' },
+    { id: 'barn',       cat: 'buildings', name: 'Village Barn',     type: 'object', size: 2, hasColor: false, hasLights: true, hasFireplace: false, hasFlip: true, desc: '2x2 classic timber barn dusted with snow.' },
+    { id: 'firedept',   cat: 'buildings', name: 'Fire Station',     type: 'object', size: 2, hasColor: false, hasLights: true, hasFireplace: false, hasFlip: true, desc: '2x2 festive city fire department.' },
+    { id: 'cityhall',   cat: 'buildings', name: 'City Hall',        type: 'object', size: 2, hasColor: false, hasLights: true, hasFireplace: false, hasFlip: true, desc: '2x2 civic hall with grand clock tower.' },
+    { id: 'castle',     cat: 'buildings', name: "King's Castle",    type: 'object', size: 2, hasColor: false, hasLights: true, hasFireplace: false, hasFlip: true, desc: '2x2 storybook royal castle with snow-topped turrets.' },
 
     { id: 'pine',       cat: 'decor',     name: 'Pine Tree',        type: 'object', size: 1, hasLights: true, desc: 'Lush snow-laden evergreen.' },
     { id: 'grandtree',  cat: 'decor',     name: 'Village Tree',     type: 'object', size: 1, hasLights: true, desc: 'Grand decorated tree with glowing star.' },
@@ -77,6 +83,9 @@
     { id: 'carriage',   cat: 'living',    name: 'Horse & Carriage', type: 'object', size: 1, hasLights: true, hasFlip: true, desc: 'Festive horse-drawn winter carriage.' },
     { id: 'carolers',   cat: 'living',    name: 'Carolers',         type: 'object', size: 1, desc: 'Trio of bundled-up singers with songbooks.' },
     { id: 'skater',     cat: 'living',    name: 'Ice Skater',       type: 'object', size: 1, hasFlip: true, desc: 'Villager gliding in winter coat & scarf.' },
+    { id: 'skier',      cat: 'living',    name: 'Alpine Skier',     type: 'object', size: 1, hasFlip: true, desc: 'Skier carving down the snowy slopes.' },
+    { id: 'bobsled',    cat: 'living',    name: 'Bobsled',          type: 'object', size: 1, hasFlip: true, desc: 'Speedy winter bobsled team.' },
+    { id: 'surrey',     cat: 'living',    name: 'Surrey Carriage',  type: 'object', size: 1, hasLights: true, hasFlip: true, desc: 'Horse-drawn surrey with a fringe on top.' },
     { id: 'reindeer',   cat: 'living',    name: 'Reindeer',         type: 'object', size: 1, hasFlip: true, desc: 'Whimsical reindeer with red jingle collar.' },
   ];
 
