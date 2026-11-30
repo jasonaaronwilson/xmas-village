@@ -1,7 +1,7 @@
   // =========================================================================
   // 1. CONSTANTS & MAP CONFIGURATION (60x60 spacious design area)
   // =========================================================================
-  const APP_VERSION = 1;
+  const APP_VERSION = 2;
   window.APP_VERSION = APP_VERSION;
   const GRID_SIZE = 60;
   const TILE_W = 80;
