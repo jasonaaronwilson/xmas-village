@@ -100,6 +100,7 @@
     container.innerHTML = '';
 
     let targetObj = state.inspectedObjId ? state.objects.find(o => o.id === state.inspectedObjId) : null;
+    if (targetObj && !CATALOG_MAP[targetObj.type]) targetObj = null;
     let itemMeta = CATALOG_MAP[state.selectedItem];
     const siblings = targetObj ? findObjectsInBiggestFootprint(targetObj.x, targetObj.y) : [];
 
@@ -394,6 +395,13 @@
       state.corners = data.corners || Array.from({ length: GRID_SIZE + 1 }, () => Array.from({ length: GRID_SIZE + 1 }, () => 0));
       state.objects = data.objects;
     }
+    const missingCounts = {};
+    state.objects = state.objects.filter(o => {
+      if (o && CATALOG_MAP[o.type]) return true;
+      const t = (o && o.type) || 'unknown';
+      missingCounts[t] = (missingCounts[t] || 0) + 1;
+      return false;
+    });
     state.nextObjId = data.nextObjId || (state.objects.reduce((m, o) => Math.max(m, o.id), 0) + 1);
     state.snowAccum = typeof data.snowAccum === 'number' ? data.snowAccum : 0;
     state.snowGrid = Array.from({ length: GRID_SIZE }, () =>
@@ -404,6 +412,12 @@
     updateUndoButtons();
     renderConfigPanel();
     autoSave();
+    const missingList = Object.entries(missingCounts);
+    if (missingList.length > 0) {
+      const total = missingList.reduce((sum, [, n]) => sum + n, 0);
+      const summary = missingList.map(([t, n]) => n > 1 ? `${t} (x${n})` : t).join(', ');
+      alert(`Removed ${total} unavailable item${total === 1 ? '' : 's'} from this village: ${summary}`);
+    }
     if (showBannerIfGreet && state.greeting?.message) enterSnowMode(true);
   }
 
