@@ -159,10 +159,11 @@
     return findObjectsOnTile(gx, gy)[0] || null;
   }
 
-  function canPlaceObject(gx, gy, size, type) {
+  function canPlaceObject(gx, gy, size, type, ignoreObjId = null) {
     if (gx < 0 || gy < 0 || gx + size > GRID_SIZE || gy + size > GRID_SIZE) return false;
     // Allow stacking different items/positions on the same square, but prevent accidental exact-spot duplicate
     const dup = state.objects.find(o =>
+      o.id !== ignoreObjId &&
       o.type === type && o.x === gx && o.y === gy &&
       Math.abs(o.ox || 0) < 2 && Math.abs(o.oy || 0) < 2
     );
@@ -190,6 +191,7 @@
     state.objects = data.objects;
     state.nextObjId = data.nextObjId || 1;
     state.inspectedObjId = null;
+    state.movingObjId = null;
     renderConfigPanel();
     autoSave();
   }

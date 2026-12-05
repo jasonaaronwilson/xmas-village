@@ -725,6 +725,7 @@
       horseColor: 'white',
     },
     inspectedObjId: null,
+    movingObjId: null,
     camera: { x: 0, y: 0, zoom: 1 },
     hoverTile: null,
     snowMode: false,
@@ -2081,10 +2082,11 @@
     return findObjectsOnTile(gx, gy)[0] || null;
   }
 
-  function canPlaceObject(gx, gy, size, type) {
+  function canPlaceObject(gx, gy, size, type, ignoreObjId = null) {
     if (gx < 0 || gy < 0 || gx + size > GRID_SIZE || gy + size > GRID_SIZE) return false;
     // Allow stacking different items/positions on the same square, but prevent accidental exact-spot duplicate
     const dup = state.objects.find(o =>
+      o.id !== ignoreObjId &&
       o.type === type && o.x === gx && o.y === gy &&
       Math.abs(o.ox || 0) < 2 && Math.abs(o.oy || 0) < 2
     );
@@ -2112,6 +2114,7 @@
     state.objects = data.objects;
     state.nextObjId = data.nextObjId || 1;
     state.inspectedObjId = null;
+    state.movingObjId = null;
     renderConfigPanel();
     autoSave();
   }
@@ -2447,10 +2450,12 @@
     }
 
     // Hover highlight (conforms to sloped quad)
+    const movingObj = !state.snowMode && state.movingObjId ? state.objects.find(o => o.id === state.movingObjId) : null;
     if (!state.snowMode && state.hoverTile) {
       const { x, y } = state.hoverTile;
       const catItem = CATALOG_MAP[state.selectedItem];
-      const sz = (state.selectedTool === 'place' && catItem && catItem.size) ? catItem.size : 1;
+      const sz = movingObj ? (movingObj.size || 1) : ((state.selectedTool === 'place' && catItem && catItem.size) ? catItem.size : 1);
+      const moveValid = movingObj ? canPlaceObject(x, y, sz, movingObj.type, movingObj.id) : true;
       for (let dx = 0; dx < sz; dx++) {
         for (let dy = 0; dy < sz; dy++) {
           const tx = x + dx, ty = y + dy;
@@ -2465,13 +2470,21 @@
             ctx.lineTo(pS.x, pS.y);
             ctx.lineTo(pW.x, pW.y);
             ctx.closePath();
-            ctx.strokeStyle = state.selectedTool === 'erase' ? '#ef4444' : '#fbbf24';
+            ctx.strokeStyle = movingObj ? (moveValid ? '#38bdf8' : '#ef4444') : (state.selectedTool === 'erase' ? '#ef4444' : '#fbbf24');
             ctx.lineWidth = 2;
             ctx.stroke();
-            ctx.fillStyle = state.selectedTool === 'erase' ? 'rgba(239,68,68,0.22)' : 'rgba(251,191,36,0.22)';
+            ctx.fillStyle = movingObj ? (moveValid ? 'rgba(56,189,248,0.28)' : 'rgba(239,68,68,0.22)') : (state.selectedTool === 'erase' ? 'rgba(239,68,68,0.22)' : 'rgba(251,191,36,0.22)');
             ctx.fill();
           }
         }
+      }
+      if (movingObj && moveValid) {
+        const pm = getObjectMetrics({ ...movingObj, x, y });
+        const pspr = getObjectSprite(movingObj, snowBucket);
+        ctx.save();
+        ctx.globalAlpha = 0.6;
+        ctx.drawImage(pspr, pm.drawX, pm.drawY, pm.drawW, pm.drawH);
+        ctx.restore();
       }
     }
 
@@ -2734,10 +2747,18 @@
     const tile = screenToGrid(e.clientX, e.clientY);
     if (!tile) return;
     if (e.button === 2) {
+      if (state.movingObjId) {
+        state.movingObjId = null;
+        canvas.style.cursor = spaceDown ? 'grab' : 'default';
+        renderConfigPanel();
+        return;
+      }
       isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y, e.clientX, e.clientY); return;
     }
     if (e.button === 0) {
-      if (state.selectedTool === 'inspect') {
+      if (state.movingObjId) {
+        moveObjectTo(tile.x, tile.y);
+      } else if (state.selectedTool === 'inspect') {
         inspectAt(tile.x, tile.y, e.clientX, e.clientY);
       } else if (state.selectedTool === 'erase') {
         isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y, e.clientX, e.clientY);
@@ -2874,6 +2895,33 @@
     }
   }
 
+  function moveObjectTo(gx, gy) {
+    const obj = state.movingObjId ? state.objects.find(o => o.id === state.movingObjId) : null;
+    if (!obj) {
+      state.movingObjId = null;
+      canvas.style.cursor = spaceDown ? 'grab' : 'default';
+      renderConfigPanel();
+      return;
+    }
+    const sz = obj.size || 1;
+    if (!canPlaceObject(gx, gy, sz, obj.type, obj.id)) {
+      audio.playClick(220);
+      return;
+    }
+    if (obj.x !== gx || obj.y !== gy) {
+      pushUndo();
+      obj.x = gx;
+      obj.y = gy;
+      autoSave();
+    }
+    state.movingObjId = null;
+    state.inspectedObjId = obj.id;
+    canvas.style.cursor = spaceDown ? 'grab' : 'default';
+    audio.playClick(620);
+    renderConfigPanel();
+    openDockDialog('dialog-options');
+  }
+
   function inspectAt(gx, gy, sx = null, sy = null) {
     const hits = findAllObjectsAt(gx, gy, sx, sy);
     let obj = hits[0] || null;
@@ -2915,12 +2963,17 @@
     }
     if (e.key === 'Escape') {
       if (state.snowMode) exitSnowMode();
+      else if (state.movingObjId) {
+        state.movingObjId = null;
+        canvas.style.cursor = spaceDown ? 'grab' : 'default';
+        renderConfigPanel();
+      }
       else closeAllDockDialogs();
     }
   });
 
   window.addEventListener('keyup', e => {
-    if (e.code === 'Space') { spaceDown = false; if (!isPanning) canvas.style.cursor = 'default'; }
+    if (e.code === 'Space') { spaceDown = false; if (!isPanning) canvas.style.cursor = state.movingObjId ? 'move' : 'default'; }
   });
 
   // =========================================================================
@@ -2965,6 +3018,8 @@
 
   function setTool(tool) {
     state.selectedTool = tool;
+    state.movingObjId = null;
+    canvas.style.cursor = 'default';
     if (tool !== 'inspect') state.inspectedObjId = null;
     document.getElementById('tool-inspect').classList.toggle('active', tool === 'inspect');
     document.getElementById('tool-erase').classList.toggle('active', tool === 'erase');
@@ -3026,6 +3081,10 @@
 
     let targetObj = state.inspectedObjId ? state.objects.find(o => o.id === state.inspectedObjId) : null;
     if (targetObj && !CATALOG_MAP[targetObj.type]) targetObj = null;
+    if (state.movingObjId && (!targetObj || state.movingObjId !== targetObj.id)) {
+      state.movingObjId = null;
+      canvas.style.cursor = 'default';
+    }
     let itemMeta = CATALOG_MAP[state.selectedItem];
     const siblings = targetObj ? findObjectsInBiggestFootprint(targetObj.x, targetObj.y) : [];
 
@@ -3227,6 +3286,22 @@
       dRow.appendChild(dInput);
       container.appendChild(dRow);
 
+      const moveRow = document.createElement('div');
+      moveRow.className = 'option-row';
+      const moveBtn = document.createElement('button');
+      moveBtn.className = 'btn';
+      const isMoving = state.movingObjId === targetObj.id;
+      moveBtn.style.cssText = 'width:100%;justify-content:center;' + (isMoving ? 'border-color:var(--accent-gold);color:var(--accent-gold);background:rgba(251,191,36,0.14);' : '');
+      moveBtn.textContent = isMoving ? '📍 Click destination square (Cancel)' : '📍 Move to Another Square';
+      moveBtn.onclick = () => {
+        state.movingObjId = isMoving ? null : targetObj.id;
+        canvas.style.cursor = state.movingObjId ? 'move' : 'default';
+        audio.playClick(state.movingObjId ? 560 : 400);
+        renderConfigPanel();
+      };
+      moveRow.appendChild(moveBtn);
+      container.appendChild(moveRow);
+
       const tileRow = document.createElement('div');
       tileRow.style.cssText = 'font-size:11px;color:var(--text-muted);margin-top:4px;';
       tileRow.textContent = `Tile (${targetObj.x}, ${targetObj.y})`;
@@ -3333,7 +3408,8 @@
       Array.from({ length: GRID_SIZE }, () => state.snowAccum)
     );
     if (data.greeting) state.greeting = data.greeting;
-    state.undoStack = []; state.redoStack = []; state.inspectedObjId = null;
+    state.undoStack = []; state.redoStack = []; state.inspectedObjId = null; state.movingObjId = null;
+    canvas.style.cursor = 'default';
     updateUndoButtons();
     renderConfigPanel();
     autoSave();

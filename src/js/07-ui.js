@@ -40,6 +40,8 @@
 
   function setTool(tool) {
     state.selectedTool = tool;
+    state.movingObjId = null;
+    canvas.style.cursor = 'default';
     if (tool !== 'inspect') state.inspectedObjId = null;
     document.getElementById('tool-inspect').classList.toggle('active', tool === 'inspect');
     document.getElementById('tool-erase').classList.toggle('active', tool === 'erase');
@@ -101,6 +103,10 @@
 
     let targetObj = state.inspectedObjId ? state.objects.find(o => o.id === state.inspectedObjId) : null;
     if (targetObj && !CATALOG_MAP[targetObj.type]) targetObj = null;
+    if (state.movingObjId && (!targetObj || state.movingObjId !== targetObj.id)) {
+      state.movingObjId = null;
+      canvas.style.cursor = 'default';
+    }
     let itemMeta = CATALOG_MAP[state.selectedItem];
     const siblings = targetObj ? findObjectsInBiggestFootprint(targetObj.x, targetObj.y) : [];
 
@@ -302,6 +308,22 @@
       dRow.appendChild(dInput);
       container.appendChild(dRow);
 
+      const moveRow = document.createElement('div');
+      moveRow.className = 'option-row';
+      const moveBtn = document.createElement('button');
+      moveBtn.className = 'btn';
+      const isMoving = state.movingObjId === targetObj.id;
+      moveBtn.style.cssText = 'width:100%;justify-content:center;' + (isMoving ? 'border-color:var(--accent-gold);color:var(--accent-gold);background:rgba(251,191,36,0.14);' : '');
+      moveBtn.textContent = isMoving ? '📍 Click destination square (Cancel)' : '📍 Move to Another Square';
+      moveBtn.onclick = () => {
+        state.movingObjId = isMoving ? null : targetObj.id;
+        canvas.style.cursor = state.movingObjId ? 'move' : 'default';
+        audio.playClick(state.movingObjId ? 560 : 400);
+        renderConfigPanel();
+      };
+      moveRow.appendChild(moveBtn);
+      container.appendChild(moveRow);
+
       const tileRow = document.createElement('div');
       tileRow.style.cssText = 'font-size:11px;color:var(--text-muted);margin-top:4px;';
       tileRow.textContent = `Tile (${targetObj.x}, ${targetObj.y})`;
@@ -408,7 +430,8 @@
       Array.from({ length: GRID_SIZE }, () => state.snowAccum)
     );
     if (data.greeting) state.greeting = data.greeting;
-    state.undoStack = []; state.redoStack = []; state.inspectedObjId = null;
+    state.undoStack = []; state.redoStack = []; state.inspectedObjId = null; state.movingObjId = null;
+    canvas.style.cursor = 'default';
     updateUndoButtons();
     renderConfigPanel();
     autoSave();

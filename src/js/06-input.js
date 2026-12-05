@@ -17,10 +17,18 @@
     const tile = screenToGrid(e.clientX, e.clientY);
     if (!tile) return;
     if (e.button === 2) {
+      if (state.movingObjId) {
+        state.movingObjId = null;
+        canvas.style.cursor = spaceDown ? 'grab' : 'default';
+        renderConfigPanel();
+        return;
+      }
       isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y, e.clientX, e.clientY); return;
     }
     if (e.button === 0) {
-      if (state.selectedTool === 'inspect') {
+      if (state.movingObjId) {
+        moveObjectTo(tile.x, tile.y);
+      } else if (state.selectedTool === 'inspect') {
         inspectAt(tile.x, tile.y, e.clientX, e.clientY);
       } else if (state.selectedTool === 'erase') {
         isPainting = true; paintUndoPushed = false; eraseAt(tile.x, tile.y, e.clientX, e.clientY);
@@ -157,6 +165,33 @@
     }
   }
 
+  function moveObjectTo(gx, gy) {
+    const obj = state.movingObjId ? state.objects.find(o => o.id === state.movingObjId) : null;
+    if (!obj) {
+      state.movingObjId = null;
+      canvas.style.cursor = spaceDown ? 'grab' : 'default';
+      renderConfigPanel();
+      return;
+    }
+    const sz = obj.size || 1;
+    if (!canPlaceObject(gx, gy, sz, obj.type, obj.id)) {
+      audio.playClick(220);
+      return;
+    }
+    if (obj.x !== gx || obj.y !== gy) {
+      pushUndo();
+      obj.x = gx;
+      obj.y = gy;
+      autoSave();
+    }
+    state.movingObjId = null;
+    state.inspectedObjId = obj.id;
+    canvas.style.cursor = spaceDown ? 'grab' : 'default';
+    audio.playClick(620);
+    renderConfigPanel();
+    openDockDialog('dialog-options');
+  }
+
   function inspectAt(gx, gy, sx = null, sy = null) {
     const hits = findAllObjectsAt(gx, gy, sx, sy);
     let obj = hits[0] || null;
@@ -198,11 +233,16 @@
     }
     if (e.key === 'Escape') {
       if (state.snowMode) exitSnowMode();
+      else if (state.movingObjId) {
+        state.movingObjId = null;
+        canvas.style.cursor = spaceDown ? 'grab' : 'default';
+        renderConfigPanel();
+      }
       else closeAllDockDialogs();
     }
   });
 
   window.addEventListener('keyup', e => {
-    if (e.code === 'Space') { spaceDown = false; if (!isPanning) canvas.style.cursor = 'default'; }
+    if (e.code === 'Space') { spaceDown = false; if (!isPanning) canvas.style.cursor = state.movingObjId ? 'move' : 'default'; }
   });
 

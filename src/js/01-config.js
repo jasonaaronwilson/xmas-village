@@ -110,6 +110,7 @@
       horseColor: 'white',
     },
     inspectedObjId: null,
+    movingObjId: null,
     camera: { x: 0, y: 0, zoom: 1 },
     hoverTile: null,
     snowMode: false,

@@ -308,10 +308,12 @@
     }
 
     // Hover highlight (conforms to sloped quad)
+    const movingObj = !state.snowMode && state.movingObjId ? state.objects.find(o => o.id === state.movingObjId) : null;
     if (!state.snowMode && state.hoverTile) {
       const { x, y } = state.hoverTile;
       const catItem = CATALOG_MAP[state.selectedItem];
-      const sz = (state.selectedTool === 'place' && catItem && catItem.size) ? catItem.size : 1;
+      const sz = movingObj ? (movingObj.size || 1) : ((state.selectedTool === 'place' && catItem && catItem.size) ? catItem.size : 1);
+      const moveValid = movingObj ? canPlaceObject(x, y, sz, movingObj.type, movingObj.id) : true;
       for (let dx = 0; dx < sz; dx++) {
         for (let dy = 0; dy < sz; dy++) {
           const tx = x + dx, ty = y + dy;
@@ -326,13 +328,21 @@
             ctx.lineTo(pS.x, pS.y);
             ctx.lineTo(pW.x, pW.y);
             ctx.closePath();
-            ctx.strokeStyle = state.selectedTool === 'erase' ? '#ef4444' : '#fbbf24';
+            ctx.strokeStyle = movingObj ? (moveValid ? '#38bdf8' : '#ef4444') : (state.selectedTool === 'erase' ? '#ef4444' : '#fbbf24');
             ctx.lineWidth = 2;
             ctx.stroke();
-            ctx.fillStyle = state.selectedTool === 'erase' ? 'rgba(239,68,68,0.22)' : 'rgba(251,191,36,0.22)';
+            ctx.fillStyle = movingObj ? (moveValid ? 'rgba(56,189,248,0.28)' : 'rgba(239,68,68,0.22)') : (state.selectedTool === 'erase' ? 'rgba(239,68,68,0.22)' : 'rgba(251,191,36,0.22)');
             ctx.fill();
           }
         }
+      }
+      if (movingObj && moveValid) {
+        const pm = getObjectMetrics({ ...movingObj, x, y });
+        const pspr = getObjectSprite(movingObj, snowBucket);
+        ctx.save();
+        ctx.globalAlpha = 0.6;
+        ctx.drawImage(pspr, pm.drawX, pm.drawY, pm.drawW, pm.drawH);
+        ctx.restore();
       }
     }
 
