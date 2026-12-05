@@ -206,6 +206,21 @@
   </div>
 </div>
 
+<!-- Confirm Delete Object Modal -->
+<div id="modal-confirm-delete" class="modal-backdrop">
+  <div class="modal ui-panel" style="width:360px;">
+    <div class="modal-header">
+      <h3>🗑️ Delete Item?</h3>
+      <button class="btn" onclick="closeModal('modal-confirm-delete')">✕</button>
+    </div>
+    <div id="confirm-delete-msg" style="font-size:13px;color:var(--text-main);line-height:1.45;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+      <button class="btn" onclick="closeModal('modal-confirm-delete')">Cancel</button>
+      <button class="btn" id="btn-confirm-delete" style="background:rgba(239,68,68,0.22);border-color:#ef4444;color:#fecaca;">Delete</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (() => {
   'use strict';

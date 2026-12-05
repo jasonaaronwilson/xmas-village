@@ -324,6 +324,35 @@
       moveRow.appendChild(moveBtn);
       container.appendChild(moveRow);
 
+      const delRow = document.createElement('div');
+      delRow.className = 'option-row';
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn';
+      delBtn.style.cssText = 'width:100%;justify-content:center;border-color:rgba(239,68,68,0.55);color:#fca5a5;';
+      delBtn.textContent = '🗑️ Delete Item';
+      delBtn.onclick = () => {
+        const displayName = (targetObj.label && targetObj.label.trim()) || itemMeta.name;
+        document.getElementById('confirm-delete-msg').textContent =
+          `Remove "${displayName}" from Tile (${targetObj.x}, ${targetObj.y})?`;
+        document.getElementById('btn-confirm-delete').onclick = () => {
+          pushUndo();
+          state.objects = state.objects.filter(o => o.id !== targetObj.id);
+          if (state.inspectedObjId === targetObj.id) state.inspectedObjId = null;
+          if (state.movingObjId === targetObj.id) {
+            state.movingObjId = null;
+            canvas.style.cursor = 'default';
+          }
+          closeModal('modal-confirm-delete');
+          audio.playClick(260);
+          autoSave();
+          renderConfigPanel();
+        };
+        audio.playClick(420);
+        openModal('modal-confirm-delete');
+      };
+      delRow.appendChild(delBtn);
+      container.appendChild(delRow);
+
       const tileRow = document.createElement('div');
       tileRow.style.cssText = 'font-size:11px;color:var(--text-muted);margin-top:4px;';
       tileRow.textContent = `Tile (${targetObj.x}, ${targetObj.y})`;
